@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Helix Lead Intelligence</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    --accent: #0A84FF;
+    --accent-soft: rgba(10,132,255,0.10);
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+    background: #F6F5F2;
+    min-height: 100vh;
+    color: #1D1D1F;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: rgba(10,132,255,0.18); }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.13); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.22); background-clip: padding-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  textarea, input, select, button { font-family: inherit; }
+  @keyframes hx-fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes hx-streamIn { from { opacity: 0; transform: translateY(-10px) scale(0.99); } to { opacity: 1; transform: none; } }
+  @keyframes hx-pulse { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
+  @keyframes hx-dot { 0%,80%,100% { transform: scale(0.55); opacity: 0.35; } 40% { transform: scale(1); opacity: 1; } }
+  @keyframes hx-shimmer { 0% { background-position: -180% 0; } 100% { background-position: 180% 0; } }
+  @keyframes hx-ring { 0%,100% { box-shadow: 0 0 0 0 rgba(48,184,92,0.35); } 50% { box-shadow: 0 0 0 5px rgba(48,184,92,0); } }
+  .hx-skel { background: linear-gradient(90deg, rgba(0,0,0,0.045) 25%, rgba(0,0,0,0.085) 37%, rgba(0,0,0,0.045) 63%); background-size: 280% 100%; animation: hx-shimmer 1.6s ease-in-out infinite; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+
+// ----------------------------- State -----------------------------
+const props = { accent: '#0A84FF', liveStream: true, showReasoning: true };
+
+const POOL = [
+  { id:'atlas', name:'Atlas Freight Group', industry:'Logistics', score:87, status:'discovered', tags:['funding','hiring'],
+    location:'Dallas, TX', size:'400–520', funding:'$72M Series C · Mar 2026', tech:['Snowflake','Salesforce','AWS'],
+    summary:'Logistics operator consolidating regional carriers after a Series C. Heavy hiring across revenue functions signals near-term tooling investment.',
+    people:[{n:'Gloria Mendez',r:'VP Revenue Operations'}], intent:[{label:'Hiring',detail:'9 open revenue roles'},{label:'Funding',detail:'Series C · last month'}],
+    reasons:['Direct industry match','Active revenue hiring'], value:'High value — strong intent stack.' },
+  { id:'quill', name:'Quill Commerce', industry:'E-commerce Infra', score:83, status:'discovered', tags:['growth','activity'],
+    location:'Denver, CO', size:'120–170', funding:'$18M Series A · Dec 2025', tech:['Segment','HubSpot','Shopify'],
+    summary:'E-commerce infrastructure company growing quickly with repeated engagement on competitor comparison content.',
+    people:[{n:'Owen Pratt',r:'Director of Sales'}], intent:[{label:'Growth',detail:'Headcount +19% in Q2'},{label:'Web activity',detail:'Viewed comparison pages'}],
+    reasons:['Growth velocity fits ICP','Active buying research'], value:'Strong value — monitor closely.' },
+  { id:'lumen', name:'Lumen Robotics', industry:'Industrial Automation', score:85, status:'discovered', tags:['hiring','funding'],
+    location:'Pittsburgh, PA', size:'210–280', funding:'$40M Series B · Feb 2026', tech:['Salesforce','AWS','dbt'],
+    summary:'Industrial-automation firm scaling its commercial team to match a growing order book; classic expansion-phase profile.',
+    people:[{n:'Sara Lindqvist',r:'Head of Commercial Ops'}], intent:[{label:'Hiring',detail:'6 commercial roles open'},{label:'Funding',detail:'Series B in February'}],
+    reasons:['Expansion-phase firmographics','Tooling budget likely'], value:'High value — clean fit.' },
+  { id:'vantage', name:'Vantage BioLabs', industry:'Biotech', score:78, status:'discovered', tags:['growth'],
+    location:'San Diego, CA', size:'90–130', funding:'$26M Series A · Jan 2026', tech:['HubSpot','AWS'],
+    summary:'Biotech with an emerging commercial function. Growing but earlier in its GTM maturity than your core ICP.',
+    people:[{n:'Henry Cole',r:'Commercial Lead'}], intent:[{label:'Growth',detail:'Team doubled this year'}],
+    reasons:['Growing commercial org'], value:'Medium value — early GTM maturity.' },
+  { id:'forge', name:'Forge Manufacturing', industry:'Industrial IoT', score:80, status:'discovered', tags:['hiring'],
+    location:'Columbus, OH', size:'260–340', funding:'Bootstrapped · profitable', tech:['Salesforce','HubSpot'],
+    summary:'Profitable manufacturing-IoT company quietly building an outbound team for the first time — stable budget, longer cycle.',
+    people:[{n:'Nina Brooks',r:'Sales Director'}], intent:[{label:'Hiring',detail:'4 SDR roles posted'}],
+    reasons:['Net-new outbound motion','Stable budget'], value:'Medium value — longer cycle.' },
+];
+
+const state = {
+  step: 0,
+  icpStatus: 'idle',
+  productDesc: 'A revenue intelligence platform that helps B2B sales teams automate prospecting, enrichment, and first-touch outreach.',
+  targetMarket: 'Mid-market B2B SaaS and tech-enabled companies in North America',
+  industry: 'Software & Technology',
+  geography: 'North America',
+  appliedSuggestions: [],
+  leads: [
+    { id:'rampline', name:'Rampline Logistics', industry:'Freight Technology', score:96, status:'qualified', tags:['funding','hiring','growth'],
+      location:'Chicago, IL', size:'240–310', funding:'$48M Series B · Apr 2026', tech:['Snowflake','Segment','HubSpot','AWS'],
+      summary:'Series B freight-tech company digitizing mid-market trucking operations. Recent funding and aggressive engineering hiring point to a scaling phase with budget for new revenue tooling.',
+      people:[{n:'Dana Okafor',r:'VP Revenue Operations'},{n:'Marcus Lee',r:'Head of Sales'}],
+      intent:[{label:'Hiring',detail:'11 open sales & operations roles'},{label:'Funding',detail:'Series B closed 6 weeks ago'},{label:'Web activity',detail:'4 pricing-page visits this week'}],
+      reasons:['Industry, size, and tech stack align with your ICP','Active hiring signals budget for sales tooling','Recent funding indicates expansion intent'],
+      value:'High value — multiple stacked intent signals.' },
+    { id:'northwind', name:'Northwind Analytics', industry:'Data Infrastructure', score:92, status:'qualified', tags:['hiring','activity'],
+      location:'Austin, TX', size:'180–240', funding:'$31M Series B · Nov 2025', tech:['Snowflake','dbt','Salesforce','Looker'],
+      summary:'Data-infrastructure company expanding its go-to-market team after a strong enterprise quarter. Hiring patterns and content activity suggest active evaluation of sales-automation tools.',
+      people:[{n:'Priya Nair',r:'Director of RevOps'},{n:'Tom Becker',r:'VP Sales'}],
+      intent:[{label:'Hiring',detail:'7 open GTM roles'},{label:'Web activity',detail:'Repeat visits to integrations page'}],
+      reasons:['Strong tech-stack overlap with your ICP','GTM hiring signals new tooling budget','Mid-market size in your sweet spot'],
+      value:'High value — clean firmographic fit.' },
+    { id:'vera', name:'Vera Health Systems', industry:'Healthcare SaaS', score:88, status:'enriching', tags:['funding','growth'],
+      location:'Boston, MA', size:'320–400', funding:'$60M Series C · Feb 2026', tech:['Salesforce','HubSpot','AWS'],
+      summary:'Healthcare SaaS provider scaling commercial operations post Series C. Strong growth signals, though a longer sales cycle is typical for the segment.',
+      people:[{n:'Elena Ross',r:'SVP Commercial'},{n:'Raj Patel',r:'Head of Sales Ops'}],
+      intent:[{label:'Funding',detail:'Series C closed last quarter'},{label:'Growth',detail:'Headcount +24% in 6 months'}],
+      reasons:['Recent funding supports new tooling spend','Commercial-org growth aligns with your ICP'],
+      value:'Strong value — monitor sales-cycle length.' },
+    { id:'cobalt', name:'Cobalt Security', industry:'Cybersecurity', score:90, status:'qualified', tags:['hiring','funding'],
+      location:'Seattle, WA', size:'150–200', funding:'$22M Series A · Jan 2026', tech:['HubSpot','Segment','GCP'],
+      summary:'Fast-growing security startup that just raised a Series A and is building out its first dedicated sales motion — a prime moment to introduce automated prospecting.',
+      people:[{n:'Aisha Karim',r:'Head of Revenue'},{n:'Daniel Cho',r:'Founder & CEO'}],
+      intent:[{label:'Hiring',detail:'First 5 AE hires posted'},{label:'Funding',detail:'Series A · 5 months ago'}],
+      reasons:['Building first sales org — greenfield tooling','Founder still close to GTM decisions'],
+      value:'High value — early-stage, fast decisions.' },
+    { id:'tessellate', name:'Tessellate AI', industry:'Developer Tools', score:81, status:'discovered', tags:['funding'],
+      location:'San Francisco, CA', size:'60–90', funding:'$14M Seed · Mar 2026', tech:['Segment','Notion','Vercel'],
+      summary:'Developer-tools company with a strong product-led motion exploring its first outbound experiments. Smaller than ideal but high growth velocity.',
+      people:[{n:'Wei Zhang',r:'Head of Growth'}],
+      intent:[{label:'Funding',detail:'Large seed round in March'}],
+      reasons:['High growth velocity for size','Exploring outbound for the first time'],
+      value:'Medium value — slightly below size range.' },
+  ],
+  selectedLeadId: 'rampline',
+  intelLoading: false,
+  campaigns: [
+    { id:'revops', name:'Mid-Market RevOps', segment:'RevOps leaders · 200–500 emp', volume:'1,240', reply:'14.2%', status:'performing' },
+    { id:'logistics', name:'Logistics Scale-Ups', segment:'Freight · Series B+', volume:'1,020', reply:'12.8%', status:'performing' },
+    { id:'fintech', name:'Fintech Expansion', segment:'Fintech · 100–500 emp', volume:'860', reply:'9.1%', status:'warming' },
+    { id:'health', name:'Healthcare SaaS Q3', segment:'HealthTech · 200–800 emp', volume:'540', reply:'6.4%', status:'cold' },
+  ],
+  selectedCampaignId: 'revops',
+  msgLoading: false,
+  msgVariant: 0,
+  approved: false,
+  scanned: 3128,
+};
+
+// runtime pool clone so we can rotate it like the original
+const _pool = POOL.map(p => ({ ...p }));
+let _t, _g, _l, _c, _r;
+
+// ----------------------------- Helpers -----------------------------
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+function styleStr(obj) {
+  if (typeof obj === 'string') return obj;
+  return Object.entries(obj).map(([k, v]) => {
+    const prop = k.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+    return prop + ':' + v;
+  }).join(';');
+}
+function hexA(hex, a) {
+  const m = String(hex).replace('#', '');
+  const f = m.length === 3 ? m.split('').map(c => c + c).join('') : m;
+  const r = parseInt(f.slice(0,2),16), g = parseInt(f.slice(2,4),16), b = parseInt(f.slice(4,6),16);
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+}
+function applyTheme() {
+  const a = props.accent;
+  if (a) {
+    document.body.style.setProperty('--accent', a);
+    document.body.style.setProperty('--accent-soft', hexA(a, 0.10));
+  }
+}
+function setState(patch) {
+  Object.assign(state, typeof patch === 'function' ? patch(state) : patch);
+  render();
+}
+
+// ----------------------------- Actions -----------------------------
+function tick() {
+  if (!props.liveStream) return;
+  if (state.step !== 1) return;
+  let leads = state.leads.slice();
+  const order = ['discovered', 'enriching', 'qualified'];
+  if (Math.random() < 0.45 && _pool.length) {
+    const next = _pool.shift();
+    _pool.push(next);
+    if (!leads.find(l => l.id === next.id)) {
+      leads = [{ ...next, status: 'discovered' }, ...leads];
+      if (leads.length > 9) {
+        for (let i = leads.length - 1; i >= 0; i--) {
+          if (leads[i].id !== state.selectedLeadId) { leads.splice(i, 1); break; }
+        }
+      }
+    }
+  } else {
+    const cands = leads.filter(l => l.status !== 'qualified');
+    if (cands.length) {
+      const pick = cands[Math.floor(Math.random() * cands.length)];
+      const idx = leads.findIndex(l => l.id === pick.id);
+      const cur = order.indexOf(leads[idx].status);
+      leads[idx] = { ...leads[idx], status: order[Math.min(cur + 1, 2)] };
+    }
+  }
+  setState({ leads, scanned: state.scanned + Math.floor(2 + Math.random() * 6) });
+}
+
+function setStep(n) { setState({ step: Math.max(0, Math.min(2, n)) }); }
+function next() { setStep(state.step + 1); }
+function back() { setStep(state.step - 1); }
+
+function generateICP() {
+  if (state.icpStatus === 'thinking') return;
+  setState({ icpStatus: 'thinking' });
+  clearTimeout(_g);
+  _g = setTimeout(() => setState({ icpStatus: 'done' }), 1700);
+}
+
+function selectLead(id) {
+  if (id === state.selectedLeadId && !state.intelLoading) {
+    setState({ intelLoading: true });
+  } else {
+    setState({ selectedLeadId: id, intelLoading: true });
+  }
+  clearTimeout(_l);
+  _l = setTimeout(() => setState({ intelLoading: false }), 620);
+}
+
+function selectCampaign(id) {
+  setState({ selectedCampaignId: id, msgVariant: 0, approved: false, msgLoading: true });
+  clearTimeout(_c);
+  _c = setTimeout(() => setState({ msgLoading: false }), 600);
+}
+
+function regenerate() {
+  setState({ msgLoading: true, approved: false });
+  clearTimeout(_r);
+  _r = setTimeout(() => setState(s => ({ msgLoading: false, msgVariant: s.msgVariant === 0 ? 1 : 0 })), 900);
+}
+function approve() { setState({ approved: true }); }
+
+function toggleSuggestion(id) {
+  setState(s => ({ appliedSuggestions: s.appliedSuggestions.includes(id)
+    ? s.appliedSuggestions.filter(x => x !== id)
+    : [...s.appliedSuggestions, id] }));
+}
+
+// expose handlers for inline onclick
+window.HX = { setStep, next, back, generateICP, selectLead, selectCampaign, regenerate, approve, toggleSuggestion };
+
+// ----------------------------- Message builder -----------------------------
+function buildMessage(camp, variant) {
+  const tok = t => ({ text: t, style: { background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: '6px', padding: '1px 6px', fontWeight: 500 } });
+  const txt = t => ({ text: t, style: {} });
+  let segments, subject;
+  if (variant === 0) {
+    subject = 'Cutting prospecting busywork at ' + (camp ? camp.name.split(' ')[0] : 'your team');
+    segments = [ txt('Hi '), tok('[First name]'), txt(' — noticed '), tok('[Company]'), txt(' is scaling its revenue team fast ('), tok('[11 open roles]'),
+      txt('). Teams growing this quickly usually hit a wall where reps spend more time researching accounts than selling.\n\nHelix runs prospecting, enrichment, and first-touch outreach autonomously, so your new hires ramp on pipeline instead of spreadsheets.\n\nWorth a 15-minute look next week?') ];
+  } else {
+    subject = (camp ? camp.name.split(' ')[0] : 'Your') + ' RevOps stack — one quiet upgrade';
+    segments = [ txt('Hi '), tok('[First name]'), txt(', congrats on the '), tok('[Series B]'), txt('. Most teams at this stage add headcount faster than process — and prospecting is usually the first thing to break.\n\nHelix autonomously discovers, scores, and warms accounts that match your ICP, then hands reps only the conversations worth having.\n\nOpen to seeing what it surfaces for '), tok('[Company]'), txt('?') ];
+  }
+  return {
+    subject, segments,
+    variantLabel: variant === 0 ? 'A' : 'B',
+    campaignName: camp ? camp.name : '',
+    followups: [ { day:'Day 3', text:'Short nudge + one relevant customer proof point' }, { day:'Day 7', text:'Break-up email with a single sharp question' } ],
+    reasoning: [ 'Leads mentioning hiring + funding reply 2.1× more often', 'Short, single-CTA emails outperform multi-ask templates for RevOps buyers', 'The live [open roles] token ties the message to a real intent signal' ],
+    improvement: 'Reference their current CRM (Salesforce) to sharpen relevance.',
+    variants: [
+      { k:'A', v:'14.2%', note:'Hiring-signal hook', active: variant === 0 },
+      { k:'B', v:'11.8%', note:'Funding-signal hook', active: variant === 1 },
+    ].map(v => ({ ...v, style: { border: v.active ? '2px solid var(--accent)' : '1px solid rgba(0,0,0,0.08)', background: v.active ? 'var(--accent-soft)' : '#FBFBFA', borderRadius: '12px', padding: '12px 14px' } })),
+  };
+}
+
+// ----------------------------- Render -----------------------------
+function render() {
+  const s = state;
+  const scoreColor = n => n >= 90 ? '#1E8E47' : n >= 82 ? '#0A6FD6' : '#B86E00';
+  const scoreBg = n => n >= 90 ? 'rgba(48,184,92,0.12)' : n >= 82 ? 'rgba(10,132,255,0.10)' : 'rgba(255,159,10,0.14)';
+  const tagMap = { funding:['Funding','#1E8E47','rgba(48,184,92,0.12)'], hiring:['Hiring','#0A6FD6','rgba(10,132,255,0.10)'], growth:['Growth','#B86E00','rgba(255,159,10,0.14)'], activity:['Activity','#6E6E73','rgba(0,0,0,0.05)'] };
+  const statusMap = { discovered:['Discovered','#8E8E93','rgba(0,0,0,0.05)'], enriching:['Enriching','#0A6FD6','rgba(10,132,255,0.10)'], qualified:['Qualified','#1E8E47','rgba(48,184,92,0.12)'] };
+  const campStatusMap = { performing:['Performing','#1E8E47','rgba(48,184,92,0.12)'], warming:['Warming','#B86E00','rgba(255,159,10,0.14)'], cold:['Cold','#8E8E93','rgba(0,0,0,0.05)'], paused:['Paused','#8E8E93','rgba(0,0,0,0.05)'] };
+  const initials = n => n.split(' ').map(w => w[0]).slice(0,2).join('');
+
+  // ----- Stepper -----
+  const stepDefs = [{ n:1, label:'ICP' }, { n:2, label:'Discovery' }, { n:3, label:'Outreach' }];
+  const stepsHtml = stepDefs.map((d, i) => {
+    const done = i < s.step, active = i === s.step;
+    const circleStyle = styleStr({ width:'22px', height:'22px', borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'12px', fontWeight:600, marginRight:'8px', transition:'all .2s', background:(active||done)?'var(--accent)':'rgba(0,0,0,0.06)', color:(active||done)?'#fff':'#8E8E93' });
+    const labelStyle = styleStr({ fontSize:'13px', fontWeight:600, color:(active||done)?'#1D1D1F':'#8E8E93' });
+    const connector = i > 0 ? '<div style="width:40px;height:1.5px;background:rgba(0,0,0,0.1);margin:0 12px;"></div>' : '';
+    return `<div onclick="HX.setStep(${i})" style="display:flex;align-items:center;cursor:pointer;user-select:none;">
+      ${connector}
+      <div style="${circleStyle}">${done ? '✓' : d.n}</div>
+      <span style="${labelStyle}">${d.label}</span>
+    </div>`;
+  }).join('');
+
+  const showBack = s.step > 0;
+  const nextLabel = s.step === 0 ? 'Continue to Discovery' : s.step === 1 ? 'Continue to Outreach' : 'Launch campaign';
+
+  // ----- Screen body -----
+  let body = '';
+  if (s.step === 0) body = renderICP(s, scoreColor);
+  else if (s.step === 1) body = renderDiscovery(s, { scoreColor, scoreBg, tagMap, statusMap, initials });
+  else body = renderOutreach(s, { campStatusMap });
+
+  document.getElementById('app').innerHTML = `
+  <div style="--accent:${props.accent};">
+    <header style="height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid rgba(0,0,0,0.06);background:rgba(246,245,242,0.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);position:sticky;top:0;z-index:30;">
+      <div style="display:flex;align-items:center;gap:10px;width:230px;">
+        <div style="width:26px;height:26px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 9px rgba(10,132,255,0.40);">
+          <div style="width:9px;height:9px;border-radius:50%;border:2px solid #fff;"></div>
+        </div>
+        <span style="font-size:15px;font-weight:600;letter-spacing:-0.01em;">Helix</span>
+        <span style="font-size:10px;font-weight:700;color:var(--accent);letter-spacing:0.06em;padding:3px 7px;background:var(--accent-soft);border-radius:6px;">INTELLIGENCE</span>
+      </div>
+      <nav style="display:flex;align-items:center;">${stepsHtml}</nav>
+      <div style="display:flex;align-items:center;gap:10px;width:230px;justify-content:flex-end;">
+        ${showBack ? '<button onclick="HX.back()" style="height:34px;padding:0 14px;border-radius:9px;border:1px solid rgba(0,0,0,0.1);background:#fff;color:#1D1D1F;font-size:13px;font-weight:600;cursor:pointer;">Back</button>' : ''}
+        <button onclick="HX.next()" style="height:34px;padding:0 16px;border-radius:9px;border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 4px rgba(10,132,255,0.32);">${esc(nextLabel)}</button>
+      </div>
+    </header>
+    <main style="max-width:1320px;margin:0 auto;padding:38px 28px 64px;">${body}</main>
+  </div>`;
+
+  // bind ICP form inputs (uncontrolled — keep state in sync without re-render)
+  bindICPInputs();
+  applyTheme();
+}
+
+// ----------------------------- Screen 1: ICP -----------------------------
+function renderICP(s, scoreColor) {
+  const generateBtnStyle = styleStr({ width:'100%', height:'44px', borderRadius:'12px', border:'none', cursor: s.icpStatus==='thinking'?'default':'pointer', fontSize:'15px', fontWeight:600, background:'var(--accent)', color:'#fff', opacity: s.icpStatus==='thinking'?0.6:1, boxShadow:'0 1px 5px rgba(10,132,255,0.32)' });
+  const generateLabel = s.icpStatus === 'thinking' ? 'Analyzing…' : s.icpStatus === 'done' ? 'Regenerate ICP' : 'Generate ICP';
+  const industries = ['Software & Technology','Financial Services','Healthcare','Logistics & Freight','Manufacturing'];
+  const geos = ['North America','Europe','United States','Global'];
+  const opt = (arr, sel) => arr.map(o => `<option ${o===sel?'selected':''}>${esc(o)}</option>`).join('');
+
+  let output = '';
+  if (s.icpStatus === 'idle') {
+    output = `<div style="border:1.5px dashed rgba(0,0,0,0.12);border-radius:18px;min-height:440px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;">
+      <div style="width:46px;height:46px;border-radius:13px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;margin-bottom:18px;">
+        <div style="width:14px;height:14px;border-radius:50%;border:2.5px solid var(--accent);"></div>
+      </div>
+      <div style="font-size:16px;font-weight:600;color:#1D1D1F;margin-bottom:6px;">Your structured ICP will appear here</div>
+      <div style="font-size:14px;color:#8E8E93;max-width:320px;line-height:1.5;">Describe your product and Helix will derive industries, firmographics, decision-makers, and live buying-intent signals.</div>
+    </div>`;
+  } else if (s.icpStatus === 'thinking') {
+    output = `<div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04);padding:24px;min-height:440px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px;">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);animation:hx-dot 1.2s infinite 0s;"></span>
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);animation:hx-dot 1.2s infinite 0.18s;"></span>
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);animation:hx-dot 1.2s infinite 0.36s;"></span>
+        <span style="font-size:14px;font-weight:600;color:var(--accent);margin-left:4px;">Analyzing market signals…</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="hx-skel" style="height:96px;"></div><div class="hx-skel" style="height:96px;"></div>
+        <div class="hx-skel" style="height:96px;"></div><div class="hx-skel" style="height:96px;"></div>
+      </div>
+      <div class="hx-skel" style="height:64px;margin-top:14px;"></div>
+    </div>`;
+  } else {
+    const cardBase = 'background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,0.04);';
+    const icpRaw = [
+      { label:'Industry types', dot:'#0A84FF', items:['B2B SaaS','Tech-enabled services','Data infrastructure','Developer tools'] },
+      { label:'Company size', dot:'#0A84FF', items:['50–200','200–500','500–1,000'] },
+      { label:'Decision makers', dot:'#0A84FF', items:['VP Sales','Head of RevOps','VP Marketing','Founder / CEO'] },
+      { label:'Geography focus', dot:'#8E8E93', items:['United States','Canada','United Kingdom'] },
+      { label:'Tech stack signals', dot:'#8E8E93', items:['Salesforce','HubSpot','Segment','Snowflake'] },
+      { label:'Buying intent', dot:'#30B85C', items:['Hiring sales roles','Recent funding','Pricing-page visits','Tool evaluation'] },
+    ];
+    const cards = icpRaw.map((c, i) => `<div style="${cardBase}animation:hx-fadeUp 0.5s both;animation-delay:${i*70}ms;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:13px;">
+        <span style="width:7px;height:7px;border-radius:50%;background:${c.dot};display:inline-block;flex:none;"></span>
+        <span style="font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#8E8E93;">${esc(c.label)}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:7px;">
+        ${c.items.map(chip => `<span style="font-size:13px;color:#1D1D1F;background:rgba(0,0,0,0.04);border-radius:8px;padding:5px 11px;">${esc(chip)}</span>`).join('')}
+      </div></div>`).join('');
+
+    const sugDefs = [
+      { id:'s1', text:'High-intent signals detected in Logistics & Freight — consider adding it as a target industry.' },
+      { id:'s2', text:'Companies that raised Series B in the last 6 months convert 2.3× better. Prioritize recent-funding signals.' },
+      { id:'s3', text:'Also target Heads of Sales Operations at 500–1,000 employee firms.' },
+    ];
+    const suggestions = sugDefs.map(d => {
+      const applied = s.appliedSuggestions.includes(d.id);
+      const btnStyle = styleStr({ flex:'none', height:'32px', padding:'0 14px', borderRadius:'8px', border:'none', cursor:'pointer', fontSize:'13px', fontWeight:600, background: applied?'rgba(48,184,92,0.14)':'var(--accent)', color: applied?'#1E8E47':'#fff' });
+      return `<div style="display:flex;align-items:center;gap:14px;background:var(--accent-soft);border:1px solid rgba(10,132,255,0.14);border-radius:14px;padding:14px 16px;">
+        <span style="width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;"></span>
+        <span style="flex:1;font-size:14px;line-height:1.45;color:#1D1D1F;">${esc(d.text)}</span>
+        <button onclick="HX.toggleSuggestion('${d.id}')" style="${btnStyle}">${applied ? 'Added ✓' : 'Apply'}</button>
+      </div>`;
+    }).join('');
+
+    output = `<div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+        <span style="width:7px;height:7px;border-radius:50%;background:#30B85C;box-shadow:0 0 0 3px rgba(48,184,92,0.18);"></span>
+        <span style="font-size:13px;font-weight:600;color:#1E8E47;">ICP generated · 6 signal groups</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">${cards}</div>
+      <div style="margin-top:24px;">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;">AI refinement suggestions</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">${suggestions}</div>
+      </div>
+    </div>`;
+  }
+
+  return `<div>
+    <div style="text-align:center;max-width:690px;margin:0 auto 34px;">
+      <div style="font-size:12px;font-weight:600;letter-spacing:0.08em;color:var(--accent);margin-bottom:12px;">STEP 1 · ICP DEFINITION ENGINE</div>
+      <h1 style="font-size:34px;font-weight:600;letter-spacing:-0.03em;line-height:1.1;margin:0 0 10px;">Define your Ideal Customer Profile</h1>
+      <p style="font-size:16px;color:#6E6E73;line-height:1.5;margin:0;">Describe what you sell. Helix transforms it into structured targeting intelligence in real time.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(360px,420px) 1fr;gap:24px;align-items:start;">
+      <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 12px 32px rgba(0,0,0,0.035);padding:24px;position:sticky;top:90px;">
+        <div style="margin-bottom:18px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:#6E6E73;margin-bottom:8px;">Describe your product or service</label>
+          <textarea id="hx-product" rows="4" style="width:100%;border:1px solid rgba(0,0,0,0.1);border-radius:12px;padding:12px 13px;font-size:14px;line-height:1.5;color:#1D1D1F;background:#FBFBFA;outline:none;resize:none;box-sizing:border-box;">${esc(s.productDesc)}</textarea>
+        </div>
+        <div style="margin-bottom:18px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:#6E6E73;margin-bottom:8px;">Target market</label>
+          <input id="hx-market" value="${esc(s.targetMarket)}" style="width:100%;border:1px solid rgba(0,0,0,0.1);border-radius:12px;padding:12px 13px;font-size:14px;color:#1D1D1F;background:#FBFBFA;outline:none;box-sizing:border-box;" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px;">
+          <div>
+            <label style="display:block;font-size:12px;font-weight:600;color:#6E6E73;margin-bottom:8px;">Industry</label>
+            <select id="hx-industry" style="width:100%;border:1px solid rgba(0,0,0,0.1);border-radius:12px;padding:11px 13px;font-size:14px;color:#1D1D1F;background:#FBFBFA;outline:none;appearance:none;-webkit-appearance:none;cursor:pointer;box-sizing:border-box;">${opt(industries, s.industry)}</select>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;font-weight:600;color:#6E6E73;margin-bottom:8px;">Geography</label>
+            <select id="hx-geo" style="width:100%;border:1px solid rgba(0,0,0,0.1);border-radius:12px;padding:11px 13px;font-size:14px;color:#1D1D1F;background:#FBFBFA;outline:none;appearance:none;-webkit-appearance:none;cursor:pointer;box-sizing:border-box;">${opt(geos, s.geography)}</select>
+          </div>
+        </div>
+        <button onclick="HX.generateICP()" ${s.icpStatus==='thinking'?'disabled':''} style="${generateBtnStyle}">${esc(generateLabel)}</button>
+      </div>
+      <div style="min-height:440px;">${output}</div>
+    </div>
+  </div>`;
+}
+
+function bindICPInputs() {
+  const p = document.getElementById('hx-product');
+  if (p) p.oninput = e => { state.productDesc = e.target.value; };
+  const m = document.getElementById('hx-market');
+  if (m) m.oninput = e => { state.targetMarket = e.target.value; };
+  const ind = document.getElementById('hx-industry');
+  if (ind) ind.onchange = e => { state.industry = e.target.value; };
+  const g = document.getElementById('hx-geo');
+  if (g) g.onchange = e => { state.geography = e.target.value; };
+}
+
+// ----------------------------- Screen 2: Discovery -----------------------------
+function renderDiscovery(s, h) {
+  const { scoreColor, scoreBg, tagMap, statusMap, initials } = h;
+  const leads = s.leads.map(l => {
+    const scoreStyle = styleStr({ fontSize:'13px', fontWeight:700, color:scoreColor(l.score), background:scoreBg(l.score), borderRadius:'8px', padding:'3px 9px' });
+    const stMap = statusMap[l.status];
+    const statusStyle = styleStr({ fontSize:'12px', fontWeight:600, color:stMap[1], background:stMap[2], borderRadius:'7px', padding:'3px 9px', display:'inline-flex', alignItems:'center', gap:'5px' });
+    const tags = l.tags.map(t => { const tm = tagMap[t]; return `<span style="font-size:12px;font-weight:600;color:${tm[1]};background:${tm[2]};border-radius:7px;padding:4px 9px;">${esc(tm[0])}</span>`; }).join('');
+    const sel = l.id === s.selectedLeadId;
+    const overlay = sel ? '<div style="position:absolute;inset:0;border:2px solid var(--accent);border-radius:14px;background:var(--accent-soft);pointer-events:none;"></div>' : '';
+    return `<div onclick="HX.selectLead('${l.id}')" style="position:relative;background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:15px 16px;box-shadow:0 1px 2px rgba(0,0,0,0.04);cursor:pointer;animation:hx-streamIn 0.45s both;">
+      ${overlay}
+      <div style="position:relative;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;">
+          <span style="font-size:15px;font-weight:600;letter-spacing:-0.01em;">${esc(l.name)}</span>
+          <span style="${scoreStyle}">${l.score}</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px;">
+          <span style="font-size:13px;color:#8E8E93;">${esc(l.industry)}</span>
+          <span style="${statusStyle}"><span style="width:5px;height:5px;border-radius:50%;background:${stMap[1]};display:inline-block;"></span>${esc(stMap[0])}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${tags}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const selRaw = s.leads.find(l => l.id === s.selectedLeadId) || s.leads[0];
+  let panel;
+  if (s.intelLoading) {
+    panel = `<div style="padding:26px;">
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:22px;">
+        <span style="width:7px;height:7px;border-radius:50%;background:var(--accent);animation:hx-dot 1.2s infinite 0s;"></span>
+        <span style="width:7px;height:7px;border-radius:50%;background:var(--accent);animation:hx-dot 1.2s infinite 0.18s;"></span>
+        <span style="width:7px;height:7px;border-radius:50%;background:var(--accent);animation:hx-dot 1.2s infinite 0.36s;"></span>
+        <span style="font-size:13px;font-weight:600;color:var(--accent);">Analyzing ${esc(selRaw.name)}…</span>
+      </div>
+      <div class="hx-skel" style="height:80px;margin-bottom:16px;"></div>
+      <div class="hx-skel" style="height:120px;margin-bottom:16px;"></div>
+      <div class="hx-skel" style="height:90px;"></div>
+    </div>`;
+  } else {
+    const tech = selRaw.tech.map(t => `<span style="font-size:13px;font-weight:500;color:#1D1D1F;background:rgba(0,0,0,0.04);border-radius:8px;padding:5px 11px;">${esc(t)}</span>`).join('');
+    const people = selRaw.people.map(p => `<div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,0.05);color:#6E6E73;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none;">${esc(initials(p.n))}</div>
+      <div><div style="font-size:14px;font-weight:600;">${esc(p.n)}</div><div style="font-size:12.5px;color:#8E8E93;">${esc(p.r)}</div></div>
+    </div>`).join('');
+    const intent = selRaw.intent.map(ig => `<div style="display:flex;align-items:center;gap:11px;border:1px solid rgba(0,0,0,0.07);border-radius:11px;padding:11px 13px;">
+      <span style="width:7px;height:7px;border-radius:50%;background:#30B85C;flex:none;"></span>
+      <span style="font-size:13.5px;font-weight:600;color:#1D1D1F;width:96px;flex:none;">${esc(ig.label)}</span>
+      <span style="font-size:13.5px;color:#6E6E73;">${esc(ig.detail)}</span></div>`).join('');
+    const reasons = selRaw.reasons.map(r => `<div style="display:flex;gap:9px;align-items:flex-start;">
+      <span style="color:#1E8E47;font-size:13px;font-weight:700;line-height:1.5;">✓</span>
+      <span style="font-size:13.5px;line-height:1.5;color:#1D1D1F;">${esc(r)}</span></div>`).join('');
+    const bigScoreStyle = styleStr({ fontSize:'26px', fontWeight:700, color:scoreColor(selRaw.score), lineHeight:'1' });
+
+    panel = `<div style="animation:hx-fadeUp 0.4s both;">
+      <div style="padding:24px 26px 22px;border-bottom:1px solid rgba(0,0,0,0.06);">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
+          <div>
+            <h2 style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 4px;">${esc(selRaw.name)}</h2>
+            <div style="font-size:14px;color:#8E8E93;">${esc(selRaw.industry)} · ${esc(selRaw.location)}</div>
+          </div>
+          <div style="text-align:center;flex:none;">
+            <div style="${bigScoreStyle}">${selRaw.score}</div>
+            <div style="font-size:11px;font-weight:600;color:#8E8E93;margin-top:5px;letter-spacing:0.03em;">ICP MATCH</div>
+          </div>
+        </div>
+      </div>
+      <div style="padding:22px 26px;">
+        <div style="background:var(--accent-soft);border:1px solid rgba(10,132,255,0.14);border-radius:14px;padding:16px 17px;margin-bottom:22px;">
+          <div style="display:flex;align-items:center;gap:7px;margin-bottom:9px;">
+            <span style="width:6px;height:6px;border-radius:50%;background:var(--accent);"></span>
+            <span style="font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--accent);">AI summary</span>
+          </div>
+          <p style="margin:0;font-size:14px;line-height:1.55;color:#1D1D1F;">${esc(selRaw.summary)}</p>
+        </div>
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;">Enrichment</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+          <div style="border:1px solid rgba(0,0,0,0.07);border-radius:12px;padding:13px 15px;">
+            <div style="font-size:12px;color:#8E8E93;margin-bottom:4px;">Company size</div>
+            <div style="font-size:15px;font-weight:600;">${esc(selRaw.size)} employees</div>
+          </div>
+          <div style="border:1px solid rgba(0,0,0,0.07);border-radius:12px;padding:13px 15px;">
+            <div style="font-size:12px;color:#8E8E93;margin-bottom:4px;">Funding</div>
+            <div style="font-size:15px;font-weight:600;">${esc(selRaw.funding)}</div>
+          </div>
+        </div>
+        <div style="border:1px solid rgba(0,0,0,0.07);border-radius:12px;padding:13px 15px;margin-bottom:22px;">
+          <div style="font-size:12px;color:#8E8E93;margin-bottom:9px;">Tech stack signals</div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;">${tech}</div>
+        </div>
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;">Decision makers</div>
+        <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:22px;">${people}</div>
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;">Intent signals</div>
+        <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:22px;">${intent}</div>
+        <div style="background:rgba(48,184,92,0.08);border:1px solid rgba(48,184,92,0.18);border-radius:14px;padding:16px 17px;">
+          <div style="display:flex;align-items:center;gap:7px;margin-bottom:11px;">
+            <span style="width:6px;height:6px;border-radius:50%;background:#30B85C;"></span>
+            <span style="font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#1E8E47;">Why this matches your ICP</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:13px;">${reasons}</div>
+          <div style="font-size:13.5px;font-weight:600;color:#1E8E47;padding-top:11px;border-top:1px solid rgba(48,184,92,0.18);">${esc(selRaw.value)}</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  return `<div>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px;">
+      <div>
+        <div style="font-size:12px;font-weight:600;letter-spacing:0.08em;color:var(--accent);margin-bottom:8px;">STEP 2 · LEAD DISCOVERY &amp; ENRICHMENT</div>
+        <h1 style="font-size:30px;font-weight:600;letter-spacing:-0.03em;margin:0;">Autonomous lead stream</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:10px;padding:8px 13px;box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+        <span style="width:8px;height:8px;border-radius:50%;background:#30B85C;animation:hx-ring 2s infinite;"></span>
+        <span style="font-size:13px;font-weight:600;color:#1D1D1F;">Live</span>
+        <span style="font-size:13px;color:#8E8E93;">· ${s.scanned.toLocaleString()} companies scanned</span>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start;">
+      <div>
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;padding-left:2px;">Discovered leads</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">${leads}</div>
+      </div>
+      <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 12px 32px rgba(0,0,0,0.035);overflow:hidden;position:sticky;top:90px;">${panel}</div>
+    </div>
+  </div>`;
+}
+
+// ----------------------------- Screen 3: Outreach -----------------------------
+function renderOutreach(s, h) {
+  const { campStatusMap } = h;
+  const campaigns = s.campaigns.map(c => {
+    const sel = c.id === s.selectedCampaignId;
+    const cm = campStatusMap[c.status];
+    const statusStyle = styleStr({ fontSize:'11px', fontWeight:600, color:cm[1], background:cm[2], borderRadius:'6px', padding:'3px 8px' });
+    const overlay = sel ? '<div style="position:absolute;inset:0;border:2px solid var(--accent);border-radius:14px;background:var(--accent-soft);pointer-events:none;"></div>' : '';
+    return `<div onclick="HX.selectCampaign('${c.id}')" style="position:relative;background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:15px 16px;box-shadow:0 1px 2px rgba(0,0,0,0.04);cursor:pointer;">
+      ${overlay}
+      <div style="position:relative;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+          <span style="font-size:14.5px;font-weight:600;letter-spacing:-0.01em;">${esc(c.name)}</span>
+          <span style="${statusStyle}">${esc(cm[0])}</span>
+        </div>
+        <div style="font-size:12.5px;color:#8E8E93;margin-bottom:12px;">${esc(c.segment)}</div>
+        <div style="display:flex;gap:18px;">
+          <div><div style="font-size:11px;color:#8E8E93;margin-bottom:2px;">Volume</div><div style="font-size:14px;font-weight:600;">${esc(c.volume)}</div></div>
+          <div><div style="font-size:11px;color:#8E8E93;margin-bottom:2px;">Reply rate</div><div style="font-size:14px;font-weight:600;color:#1E8E47;">${esc(c.reply)}</div></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const selCamp = s.campaigns.find(c => c.id === s.selectedCampaignId) || s.campaigns[0];
+  const msg = buildMessage(selCamp, s.msgVariant);
+
+  let messageBody;
+  if (s.msgLoading) {
+    messageBody = `<div>
+      <div class="hx-skel" style="height:15px;margin-bottom:11px;width:92%;"></div>
+      <div class="hx-skel" style="height:15px;margin-bottom:11px;width:100%;"></div>
+      <div class="hx-skel" style="height:15px;margin-bottom:11px;width:88%;"></div>
+      <div class="hx-skel" style="height:15px;margin-bottom:11px;width:96%;"></div>
+      <div class="hx-skel" style="height:15px;width:70%;"></div>
+    </div>`;
+  } else {
+    const segs = msg.segments.map(seg => `<span style="${styleStr(seg.style)}">${esc(seg.text)}</span>`).join('');
+    messageBody = `<div style="font-size:14.5px;line-height:1.7;color:#1D1D1F;white-space:pre-wrap;animation:hx-fadeUp 0.35s both;">${segs}</div>`;
+  }
+
+  const followups = msg.followups.map(f => `<div style="display:flex;align-items:center;gap:12px;">
+    <span style="font-size:11.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:7px;padding:4px 10px;flex:none;">${esc(f.day)}</span>
+    <span style="font-size:13.5px;color:#1D1D1F;">${esc(f.text)}</span></div>`).join('');
+
+  let reasoning = '';
+  if (props.showReasoning) {
+    const rb = msg.reasoning.map(r => `<div style="display:flex;gap:9px;align-items:flex-start;">
+      <span style="color:var(--accent);font-size:13px;font-weight:700;line-height:1.5;">·</span>
+      <span style="font-size:13.5px;line-height:1.5;color:#1D1D1F;">${esc(r)}</span></div>`).join('');
+    reasoning = `<div style="margin-top:20px;background:var(--accent-soft);border:1px solid rgba(10,132,255,0.14);border-radius:14px;padding:16px 17px;">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:11px;">
+        <span style="width:6px;height:6px;border-radius:50%;background:var(--accent);"></span>
+        <span style="font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--accent);">Why this works for this ICP</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">${rb}</div>
+      <div style="font-size:13px;color:#6E6E73;padding-top:11px;border-top:1px solid rgba(10,132,255,0.14);"><span style="font-weight:600;color:var(--accent);">Suggested improvement · </span>${esc(msg.improvement)}</div>
+    </div>`;
+  }
+
+  const variants = msg.variants.map(v => `<div style="${styleStr(v.style)}">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:13px;font-weight:600;">Variant ${esc(v.k)}</span>
+      <span style="font-size:13px;font-weight:600;color:#1E8E47;">${esc(v.v)}</span>
+    </div>
+    <div style="font-size:11.5px;color:#8E8E93;margin-top:3px;">${esc(v.note)}</div></div>`).join('');
+
+  const approveBtnStyle = styleStr({ flex:'1', height:'40px', borderRadius:'11px', border:'none', cursor:'pointer', fontSize:'14px', fontWeight:600, background: s.approved?'rgba(48,184,92,0.14)':'var(--accent)', color: s.approved?'#1E8E47':'#fff', boxShadow: s.approved?'none':'0 1px 4px rgba(10,132,255,0.32)' });
+
+  // analytics
+  const tilesDef = [ { label:'Open rate', value:'61%', delta:'+4.2' }, { label:'Reply rate', value:selCamp.reply, delta:'+1.8' }, { label:'Conversion', value:'3.8%', delta:'+0.6' } ];
+  const tiles = tilesDef.map(t => `<div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:15px 17px;box-shadow:0 1px 2px rgba(0,0,0,0.04);display:flex;align-items:center;justify-content:space-between;">
+    <div><div style="font-size:12.5px;color:#8E8E93;margin-bottom:4px;">${esc(t.label)}</div><div style="font-size:24px;font-weight:600;letter-spacing:-0.02em;">${esc(t.value)}</div></div>
+    <span style="font-size:12px;font-weight:600;color:#1E8E47;background:rgba(48,184,92,0.1);border-radius:7px;padding:4px 9px;">${esc(t.delta)}</span></div>`).join('');
+
+  const bar = (b, color) => `<div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-size:13px;color:#1D1D1F;">${esc(b.label)}</span><span style="font-size:13px;font-weight:600;">${esc(b.value)}</span></div>
+    <div style="height:6px;border-radius:6px;background:rgba(0,0,0,0.06);overflow:hidden;"><div style="width:${b.pct}%;height:100%;border-radius:6px;background:${color};"></div></div></div>`;
+  const icpBars = [ { label:'RevOps leaders', value:'18.4%', pct:100 }, { label:'Sales VPs', value:'12.1%', pct:66 }, { label:'Founders', value:'8.7%', pct:47 }, { label:'Marketing', value:'6.2%', pct:34 } ].map(b => bar(b, 'var(--accent)')).join('');
+  const sourceBars = [ { label:'Hiring signals', value:'42%', pct:100 }, { label:'Funding signals', value:'31%', pct:74 }, { label:'Pricing intent', value:'19%', pct:45 }, { label:'Referral', value:'8%', pct:19 } ].map(b => bar(b, '#30B85C')).join('');
+
+  return `<div>
+    <div style="margin-bottom:22px;">
+      <div style="font-size:12px;font-weight:600;letter-spacing:0.08em;color:var(--accent);margin-bottom:8px;">STEP 3 · AI OUTREACH CAMPAIGN WORKSPACE</div>
+      <h1 style="font-size:30px;font-weight:600;letter-spacing:-0.03em;margin:0;">Campaign workspace</h1>
+    </div>
+    <div style="display:grid;grid-template-columns:280px 1fr 320px;gap:20px;align-items:start;">
+      <div>
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;padding-left:2px;">Campaigns</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">${campaigns}</div>
+      </div>
+      <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 12px 32px rgba(0,0,0,0.035);overflow:hidden;">
+        <div style="padding:20px 24px;border-bottom:1px solid rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:4px;">AI-generated outreach · ${esc(msg.campaignName)}</div>
+            <div style="font-size:17px;font-weight:600;letter-spacing:-0.01em;">Cold email</div>
+          </div>
+          <span style="font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:5px 11px;">Variant ${esc(msg.variantLabel)}</span>
+        </div>
+        <div style="padding:22px 24px;">
+          <div style="font-size:12px;color:#8E8E93;margin-bottom:6px;">Subject</div>
+          <div style="font-size:15px;font-weight:600;margin-bottom:20px;letter-spacing:-0.01em;">${esc(msg.subject)}</div>
+          ${messageBody}
+          <div style="margin-top:24px;padding-top:20px;border-top:1px solid rgba(0,0,0,0.06);">
+            <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;">Follow-up sequence</div>
+            <div style="display:flex;flex-direction:column;gap:9px;">${followups}</div>
+          </div>
+          ${reasoning}
+          <div style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">${variants}</div>
+          <div style="margin-top:22px;display:flex;gap:11px;">
+            <button onclick="HX.regenerate()" style="flex:none;height:40px;padding:0 18px;border-radius:11px;border:1px solid rgba(0,0,0,0.1);background:#fff;color:#1D1D1F;font-size:14px;font-weight:600;cursor:pointer;">Regenerate</button>
+            <button onclick="HX.approve()" style="${approveBtnStyle}">${s.approved ? 'Queued ✓' : 'Approve & queue'}</button>
+          </div>
+        </div>
+      </div>
+      <div style="position:sticky;top:90px;">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;padding-left:2px;">Performance</div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;">${tiles}</div>
+        <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:17px;box-shadow:0 1px 2px rgba(0,0,0,0.04);margin-bottom:14px;">
+          <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:14px;">ICP performance · reply rate</div>
+          <div style="display:flex;flex-direction:column;gap:13px;">${icpBars}</div>
+        </div>
+        <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:17px;box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+          <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:14px;">Lead source effectiveness</div>
+          <div style="display:flex;flex-direction:column;gap:13px;">${sourceBars}</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ----------------------------- Boot -----------------------------
+applyTheme();
+render();
+_t = setInterval(tick, 4600);
+</script>
+</body>
+</html>
