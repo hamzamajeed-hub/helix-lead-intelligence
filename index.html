@@ -30,6 +30,60 @@
   @keyframes hx-shimmer { 0% { background-position: -180% 0; } 100% { background-position: 180% 0; } }
   @keyframes hx-ring { 0%,100% { box-shadow: 0 0 0 0 rgba(48,184,92,0.35); } 50% { box-shadow: 0 0 0 5px rgba(48,184,92,0); } }
   .hx-skel { background: linear-gradient(90deg, rgba(0,0,0,0.045) 25%, rgba(0,0,0,0.085) 37%, rgba(0,0,0,0.045) 63%); background-size: 280% 100%; animation: hx-shimmer 1.6s ease-in-out infinite; border-radius: 8px; }
+
+  /* ---------- Responsive ---------- */
+  img, video, canvas { max-width: 100%; height: auto; }
+
+  /* Tablet and below */
+  @media (max-width: 1024px) {
+    .hx-main { padding: 28px 20px 56px !important; }
+    .hx-grid-icp { grid-template-columns: 1fr !important; }
+    .hx-grid-discovery { grid-template-columns: 1fr !important; }
+    .hx-grid-outreach { grid-template-columns: 1fr !important; }
+    .hx-icp-form { position: static !important; top: auto !important; }
+    .hx-sticky { position: static !important; top: auto !important; }
+    .hx-discovery-head { flex-wrap: wrap; gap: 14px; }
+  }
+
+  /* Phones */
+  @media (max-width: 640px) {
+    .hx-header {
+      height: auto !important;
+      flex-wrap: wrap !important;
+      gap: 10px !important;
+      padding: 10px 16px !important;
+    }
+    .hx-header-brand { width: auto !important; }
+    .hx-header-actions { width: auto !important; }
+    .hx-nav {
+      order: 3;
+      width: 100% !important;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
+      justify-content: center;
+    }
+    .hx-nav > div { flex: none; }
+    .hx-main { padding: 22px 14px 48px !important; }
+
+    .hx-h1 { font-size: 26px !important; }
+    .hx-h2 { font-size: 21px !important; }
+
+    /* Stack all internal 2-column grids */
+    .hx-grid-2 { grid-template-columns: 1fr !important; }
+    .hx-skel-grid { grid-template-columns: 1fr !important; }
+
+    /* Suggestions / intent rows wrap nicely */
+    .hx-suggestion { flex-wrap: wrap; }
+    .hx-suggestion > button { width: 100%; }
+
+    /* Make sure buttons stay comfortably tappable */
+    .hx-header-actions button { min-height: 38px; }
+  }
+
+  @media (max-width: 380px) {
+    .hx-header-brand .hx-badge { display: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -296,21 +350,21 @@ function render() {
 
   document.getElementById('app').innerHTML = `
   <div style="--accent:${props.accent};">
-    <header style="height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid rgba(0,0,0,0.06);background:rgba(246,245,242,0.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);position:sticky;top:0;z-index:30;">
-      <div style="display:flex;align-items:center;gap:10px;width:230px;">
-        <div style="width:26px;height:26px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 9px rgba(10,132,255,0.40);">
+    <header class="hx-header" style="height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid rgba(0,0,0,0.06);background:rgba(246,245,242,0.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);position:sticky;top:0;z-index:30;">
+      <div class="hx-header-brand" style="display:flex;align-items:center;gap:10px;width:230px;">
+        <div style="width:26px;height:26px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 9px rgba(10,132,255,0.40);flex:none;">
           <div style="width:9px;height:9px;border-radius:50%;border:2px solid #fff;"></div>
         </div>
         <span style="font-size:15px;font-weight:600;letter-spacing:-0.01em;">Helix</span>
-        <span style="font-size:10px;font-weight:700;color:var(--accent);letter-spacing:0.06em;padding:3px 7px;background:var(--accent-soft);border-radius:6px;">INTELLIGENCE</span>
+        <span class="hx-badge" style="font-size:10px;font-weight:700;color:var(--accent);letter-spacing:0.06em;padding:3px 7px;background:var(--accent-soft);border-radius:6px;">INTELLIGENCE</span>
       </div>
-      <nav style="display:flex;align-items:center;">${stepsHtml}</nav>
-      <div style="display:flex;align-items:center;gap:10px;width:230px;justify-content:flex-end;">
+      <nav class="hx-nav" style="display:flex;align-items:center;">${stepsHtml}</nav>
+      <div class="hx-header-actions" style="display:flex;align-items:center;gap:10px;width:230px;justify-content:flex-end;">
         ${showBack ? '<button onclick="HX.back()" style="height:34px;padding:0 14px;border-radius:9px;border:1px solid rgba(0,0,0,0.1);background:#fff;color:#1D1D1F;font-size:13px;font-weight:600;cursor:pointer;">Back</button>' : ''}
         <button onclick="HX.next()" style="height:34px;padding:0 16px;border-radius:9px;border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 4px rgba(10,132,255,0.32);">${esc(nextLabel)}</button>
       </div>
     </header>
-    <main style="max-width:1320px;margin:0 auto;padding:38px 28px 64px;">${body}</main>
+    <main class="hx-main" style="max-width:1320px;margin:0 auto;padding:38px 28px 64px;">${body}</main>
   </div>`;
 
   // bind ICP form inputs (uncontrolled — keep state in sync without re-render)
@@ -343,7 +397,7 @@ function renderICP(s, scoreColor) {
         <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);animation:hx-dot 1.2s infinite 0.36s;"></span>
         <span style="font-size:14px;font-weight:600;color:var(--accent);margin-left:4px;">Analyzing market signals…</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div class="hx-skel-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
         <div class="hx-skel" style="height:96px;"></div><div class="hx-skel" style="height:96px;"></div>
         <div class="hx-skel" style="height:96px;"></div><div class="hx-skel" style="height:96px;"></div>
       </div>
@@ -376,7 +430,7 @@ function renderICP(s, scoreColor) {
     const suggestions = sugDefs.map(d => {
       const applied = s.appliedSuggestions.includes(d.id);
       const btnStyle = styleStr({ flex:'none', height:'32px', padding:'0 14px', borderRadius:'8px', border:'none', cursor:'pointer', fontSize:'13px', fontWeight:600, background: applied?'rgba(48,184,92,0.14)':'var(--accent)', color: applied?'#1E8E47':'#fff' });
-      return `<div style="display:flex;align-items:center;gap:14px;background:var(--accent-soft);border:1px solid rgba(10,132,255,0.14);border-radius:14px;padding:14px 16px;">
+      return `<div class="hx-suggestion" style="display:flex;align-items:center;gap:14px;background:var(--accent-soft);border:1px solid rgba(10,132,255,0.14);border-radius:14px;padding:14px 16px;">
         <span style="width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;"></span>
         <span style="flex:1;font-size:14px;line-height:1.45;color:#1D1D1F;">${esc(d.text)}</span>
         <button onclick="HX.toggleSuggestion('${d.id}')" style="${btnStyle}">${applied ? 'Added ✓' : 'Apply'}</button>
@@ -388,7 +442,7 @@ function renderICP(s, scoreColor) {
         <span style="width:7px;height:7px;border-radius:50%;background:#30B85C;box-shadow:0 0 0 3px rgba(48,184,92,0.18);"></span>
         <span style="font-size:13px;font-weight:600;color:#1E8E47;">ICP generated · 6 signal groups</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">${cards}</div>
+      <div class="hx-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">${cards}</div>
       <div style="margin-top:24px;">
         <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;">AI refinement suggestions</div>
         <div style="display:flex;flex-direction:column;gap:10px;">${suggestions}</div>
@@ -399,11 +453,11 @@ function renderICP(s, scoreColor) {
   return `<div>
     <div style="text-align:center;max-width:690px;margin:0 auto 34px;">
       <div style="font-size:12px;font-weight:600;letter-spacing:0.08em;color:var(--accent);margin-bottom:12px;">STEP 1 · ICP DEFINITION ENGINE</div>
-      <h1 style="font-size:34px;font-weight:600;letter-spacing:-0.03em;line-height:1.1;margin:0 0 10px;">Define your Ideal Customer Profile</h1>
+      <h1 class="hx-h1" style="font-size:34px;font-weight:600;letter-spacing:-0.03em;line-height:1.1;margin:0 0 10px;">Define your Ideal Customer Profile</h1>
       <p style="font-size:16px;color:#6E6E73;line-height:1.5;margin:0;">Describe what you sell. Helix transforms it into structured targeting intelligence in real time.</p>
     </div>
-    <div style="display:grid;grid-template-columns:minmax(360px,420px) 1fr;gap:24px;align-items:start;">
-      <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 12px 32px rgba(0,0,0,0.035);padding:24px;position:sticky;top:90px;">
+    <div class="hx-grid-icp" style="display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:24px;align-items:start;">
+      <div class="hx-icp-form" style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 12px 32px rgba(0,0,0,0.035);padding:24px;position:sticky;top:90px;">
         <div style="margin-bottom:18px;">
           <label style="display:block;font-size:12px;font-weight:600;color:#6E6E73;margin-bottom:8px;">Describe your product or service</label>
           <textarea id="hx-product" rows="4" style="width:100%;border:1px solid rgba(0,0,0,0.1);border-radius:12px;padding:12px 13px;font-size:14px;line-height:1.5;color:#1D1D1F;background:#FBFBFA;outline:none;resize:none;box-sizing:border-box;">${esc(s.productDesc)}</textarea>
@@ -412,7 +466,7 @@ function renderICP(s, scoreColor) {
           <label style="display:block;font-size:12px;font-weight:600;color:#6E6E73;margin-bottom:8px;">Target market</label>
           <input id="hx-market" value="${esc(s.targetMarket)}" style="width:100%;border:1px solid rgba(0,0,0,0.1);border-radius:12px;padding:12px 13px;font-size:14px;color:#1D1D1F;background:#FBFBFA;outline:none;box-sizing:border-box;" />
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px;">
+        <div class="hx-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px;">
           <div>
             <label style="display:block;font-size:12px;font-weight:600;color:#6E6E73;margin-bottom:8px;">Industry</label>
             <select id="hx-industry" style="width:100%;border:1px solid rgba(0,0,0,0.1);border-radius:12px;padding:11px 13px;font-size:14px;color:#1D1D1F;background:#FBFBFA;outline:none;appearance:none;-webkit-appearance:none;cursor:pointer;box-sizing:border-box;">${opt(industries, s.industry)}</select>
@@ -499,7 +553,7 @@ function renderDiscovery(s, h) {
       <div style="padding:24px 26px 22px;border-bottom:1px solid rgba(0,0,0,0.06);">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
           <div>
-            <h2 style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 4px;">${esc(selRaw.name)}</h2>
+            <h2 class="hx-h2" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 4px;">${esc(selRaw.name)}</h2>
             <div style="font-size:14px;color:#8E8E93;">${esc(selRaw.industry)} · ${esc(selRaw.location)}</div>
           </div>
           <div style="text-align:center;flex:none;">
@@ -517,7 +571,7 @@ function renderDiscovery(s, h) {
           <p style="margin:0;font-size:14px;line-height:1.55;color:#1D1D1F;">${esc(selRaw.summary)}</p>
         </div>
         <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;">Enrichment</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+        <div class="hx-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
           <div style="border:1px solid rgba(0,0,0,0.07);border-radius:12px;padding:13px 15px;">
             <div style="font-size:12px;color:#8E8E93;margin-bottom:4px;">Company size</div>
             <div style="font-size:15px;font-weight:600;">${esc(selRaw.size)} employees</div>
@@ -548,10 +602,10 @@ function renderDiscovery(s, h) {
   }
 
   return `<div>
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px;">
+    <div class="hx-discovery-head" style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px;">
       <div>
         <div style="font-size:12px;font-weight:600;letter-spacing:0.08em;color:var(--accent);margin-bottom:8px;">STEP 2 · LEAD DISCOVERY &amp; ENRICHMENT</div>
-        <h1 style="font-size:30px;font-weight:600;letter-spacing:-0.03em;margin:0;">Autonomous lead stream</h1>
+        <h1 class="hx-h1" style="font-size:30px;font-weight:600;letter-spacing:-0.03em;margin:0;">Autonomous lead stream</h1>
       </div>
       <div style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:10px;padding:8px 13px;box-shadow:0 1px 2px rgba(0,0,0,0.04);">
         <span style="width:8px;height:8px;border-radius:50%;background:#30B85C;animation:hx-ring 2s infinite;"></span>
@@ -559,12 +613,12 @@ function renderDiscovery(s, h) {
         <span style="font-size:13px;color:#8E8E93;">· ${s.scanned.toLocaleString()} companies scanned</span>
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start;">
+    <div class="hx-grid-discovery" style="display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:20px;align-items:start;">
       <div>
         <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;padding-left:2px;">Discovered leads</div>
         <div style="display:flex;flex-direction:column;gap:10px;">${leads}</div>
       </div>
-      <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 12px 32px rgba(0,0,0,0.035);overflow:hidden;position:sticky;top:90px;">${panel}</div>
+      <div class="hx-sticky" style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 12px 32px rgba(0,0,0,0.035);overflow:hidden;position:sticky;top:90px;">${panel}</div>
     </div>
   </div>`;
 }
@@ -653,9 +707,9 @@ function renderOutreach(s, h) {
   return `<div>
     <div style="margin-bottom:22px;">
       <div style="font-size:12px;font-weight:600;letter-spacing:0.08em;color:var(--accent);margin-bottom:8px;">STEP 3 · AI OUTREACH CAMPAIGN WORKSPACE</div>
-      <h1 style="font-size:30px;font-weight:600;letter-spacing:-0.03em;margin:0;">Campaign workspace</h1>
+      <h1 class="hx-h1" style="font-size:30px;font-weight:600;letter-spacing:-0.03em;margin:0;">Campaign workspace</h1>
     </div>
-    <div style="display:grid;grid-template-columns:280px 1fr 320px;gap:20px;align-items:start;">
+    <div class="hx-grid-outreach" style="display:grid;grid-template-columns:minmax(0,280px) 1fr minmax(0,320px);gap:20px;align-items:start;">
       <div>
         <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;padding-left:2px;">Campaigns</div>
         <div style="display:flex;flex-direction:column;gap:10px;">${campaigns}</div>
@@ -677,14 +731,14 @@ function renderOutreach(s, h) {
             <div style="display:flex;flex-direction:column;gap:9px;">${followups}</div>
           </div>
           ${reasoning}
-          <div style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">${variants}</div>
+          <div class="hx-grid-2" style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">${variants}</div>
           <div style="margin-top:22px;display:flex;gap:11px;">
             <button onclick="HX.regenerate()" style="flex:none;height:40px;padding:0 18px;border-radius:11px;border:1px solid rgba(0,0,0,0.1);background:#fff;color:#1D1D1F;font-size:14px;font-weight:600;cursor:pointer;">Regenerate</button>
             <button onclick="HX.approve()" style="${approveBtnStyle}">${s.approved ? 'Queued ✓' : 'Approve & queue'}</button>
           </div>
         </div>
       </div>
-      <div style="position:sticky;top:90px;">
+      <div class="hx-sticky" style="position:sticky;top:90px;">
         <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:12px;padding-left:2px;">Performance</div>
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;">${tiles}</div>
         <div style="background:#fff;border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:17px;box-shadow:0 1px 2px rgba(0,0,0,0.04);margin-bottom:14px;">
